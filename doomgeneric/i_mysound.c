@@ -62,28 +62,33 @@ typedef Uint32 SDL_InitFlags;
 // random
 #define SDL_VERSIONNUM 124
 
+#define DEBUG 1
+#ifdef DEBUG
+#define dprintf(...) ((void)0)
+#endif
+
 int Mix_UnregisterAllEffects(int channel) {
-  printf("My_UnregisterAllEffects: channel=%d\n", channel);
+  dprintf("My_UnregisterAllEffects: channel=%d\n", channel);
 }
 
 int Mix_SetPanning(int channel, Uint8 left, Uint8 right) {
-  printf("My_SetPanning: channel=%d left=%d right=%d\n", channel, left, right);
+  dprintf("My_SetPanning: channel=%d left=%d right=%d\n", channel, left, right);
 }
 
 int Mix_AllocateChannels(int numchans) {
-  printf("My_AllocateChannels: numchans=%d\n", numchans);
+  dprintf("My_AllocateChannels: numchans=%d\n", numchans);
   num_channels = numchans;
 }
 
 int Mix_PlayChannel(int channel, Mix_Chunk* chunk, int loops) {
-  printf("My_PlayChannel: channel=%d loops=%d\n", channel, loops);
+  dprintf("My_PlayChannel: channel=%d loops=%d\n", channel, loops);
   // loops -1 is infinite
   //
 }
 
 int Mix_PlayChannelTimed(int channel, Mix_Chunk* chunk, int loops, int ticks) {
-  printf("My_PlayChannelTimed: chan=%d loops=%d ticks=%d\n", channel, loops,
-         ticks);
+  dprintf("My_PlayChannelTimed: chan=%d loops=%d ticks=%d\n", channel, loops,
+	  ticks);
 
   playing[channel].chunk = chunk;
   playing[channel].position = 0;
@@ -92,13 +97,13 @@ int Mix_PlayChannelTimed(int channel, Mix_Chunk* chunk, int loops, int ticks) {
 }
 
 int Mix_HaltChannel(int channel) {
-  printf("My_HaltChannel: channel=%d\n", channel);
+  dprintf("My_HaltChannel: channel=%d\n", channel);
   playing[channel].chunk = NULL;
   playing[channel].position = 0;
 }
 
 int Mix_Playing(int channel) {
-  printf("My_Playing: channel=%d\n", channel);
+  dprintf("My_Playing: channel=%d\n", channel);
   if (playing[channel].chunk == NULL) {
     return 0;
   }
@@ -106,35 +111,35 @@ int Mix_Playing(int channel) {
 }
 
 int Mix_OpenAudio(int frequency, Uint16 format, int channels, int chunksize) {
-  printf("My_OpenAudio: freq=%d format=%d chans=%d chunksize=%d\n", frequency,
-         format, channels, chunksize);
+  dprintf("My_OpenAudio: freq=%d format=%d chans=%d chunksize=%d\n", frequency,
+	  format, channels, chunksize);
 }
 
 void Mix_CloseAudio(void) {
-  printf("My_CloseAudio\n");
+  dprintf("My_CloseAudio\n");
 }
 
 const char* Mix_GetError(void) {
-  printf("My_GetError\n");
+  dprintf("My_GetError\n");
 }
 
 int Mix_QuerySpec(int* frequency, Uint16* format, int* channels) {
-  printf("My_QuerySpec:\n");
+  dprintf("My_QuerySpec:\n");
   *frequency = 44100;
   *channels = 2;
   *format = AUDIO_S16SYS;
 }
 
 void SDL_QuitSubSystem(SDL_InitFlags flags) {
-  printf("My_QuitSubSystem: flags=%d\n", flags);
+  dprintf("My_QuitSubSystem: flags=%d\n", flags);
 }
 
 bool SDL_Init(SDL_InitFlags flags) {
-  printf("My_Init: flags=%d\n", flags);
+  dprintf("My_Init: flags=%d\n", flags);
 }
 
 void SDL_PauseAudio(int pause_on) {
-  printf("My_PauseAudio: pause_on=%d\n", pause_on);
+  dprintf("My_PauseAudio: pause_on=%d\n", pause_on);
 }
 
 typedef struct {
@@ -203,7 +208,7 @@ void Mix_Flush() {
   // case 4:
   // current = 31, last = 1, should fill but condition fails
 
-  // printf("Mix_Flush:\n");
+  // dprintf("Mix_Flush:\n");
   ac97_status* s = (ac97_status*)0x200000;
 
   int last_index = s->last_index;
@@ -211,9 +216,9 @@ void Mix_Flush() {
   // This might become negative but gives us the distance. Then we normalize.
   int num_buffers = (target_index - last_index + 32) % 32;
 
-  // printf("user-sound: current_index=%d last_index=%d to_fill=%d\n",
+  // dprintf("user-sound: current_index=%d last_index=%d to_fill=%d\n",
   //        s->current_index, s->last_index, num_buffers);
-  // printf("user-sound: chunk=%x", playing[0].chunk);
+  // dprintf("user-sound: chunk=%x", playing[0].chunk);
 
   int16_t (*bufs)[8192] = (int16_t (*)[8192])0x400000;
 
@@ -234,36 +239,36 @@ void Mix_Flush() {
       int signal_left = 0;
       int signal_right = 0;
       for (unsigned int k = 0; k < num_channels; k++) {
-        if (playing[k].chunk == NULL) {
-          continue;
-        }
-        int16_t* samples = (int16_t*)playing[k].chunk->abuf;
-        int total_frames = playing[k].chunk->alen / 4;
+	if (playing[k].chunk == NULL) {
+	  continue;
+	}
+	int16_t* samples = (int16_t*)playing[k].chunk->abuf;
+	int total_frames = playing[k].chunk->alen / 4;
 
-        if (playing[k].position >= total_frames) {
-          playing[k].chunk = NULL;
-          continue;
-        }
+	if (playing[k].position >= total_frames) {
+	  playing[k].chunk = NULL;
+	  continue;
+	}
 
-        int frame = playing[k].position;
-        int volume = playing[k].chunk->volume;
+	int frame = playing[k].position;
+	int volume = playing[k].chunk->volume;
 
-        int16_t left = samples[frame * 2];
-        int16_t right = samples[frame * 2 + 1];
+	int16_t left = samples[frame * 2];
+	int16_t right = samples[frame * 2 + 1];
 
-        signal_left += (left * volume) / 128;
-        signal_right += (right * volume) / 128;
-        playing[k].position++;
+	signal_left += (left * volume) / 128;
+	signal_right += (right * volume) / 128;
+	playing[k].position++;
       }
       if (signal_left < -32767) {
-        signal_left = -32767;
+	signal_left = -32767;
       } else if (signal_left > 32767) {
-        signal_left = 32767;
+	signal_left = 32767;
       }
       if (signal_right < -32767) {
-        signal_right = -32767;
+	signal_right = -32767;
       } else if (signal_right > 32767) {
-        signal_right = 32767;
+	signal_right = 32767;
       }
       bufs[last_index][j] = signal_left;  //(j % 100 < 50) ? 4000 : -4000;
       bufs[last_index][j + 1] = signal_right;
