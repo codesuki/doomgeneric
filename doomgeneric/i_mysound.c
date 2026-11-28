@@ -147,8 +147,6 @@ typedef struct {
   char last_index;
 } __attribute__((packed)) ac97_status;
 
-typedef int16_t* sound_buffers[8192];
-
 extern void snd_flush(int last_index);
 
 void Mix_Flush() {
@@ -182,17 +180,20 @@ void Mix_Flush() {
   // over all scheduled chunks and add/multiply the waves together for however
   // long I mix in a loop. This is what I am writing to the buffer.
 
-  // I was thinking. If 44100hz means 44100 samples per second so 441 samples
-  // per ms. Let's say we make one buffer 441 samples long then each buffer is a
-  // ms. Easy to think about. 60 fps is 16.6ms per frame. I don't know how much
-  // fps we actually have but let's say we write 16 buffers. That would be quite
-  // laggy. I guess this is why the sound should be on a separate thread. For
-  // now it's ok.
+  // I was thinking. If 44100hz means 44100 samples per second so 44.1 samples
+  // per ms. Actually I found out those should not be called samples but frames.
+  // A sample is for example one datapoint for one channel. Here we have 2
+  // channels, left and right. The frame is across all channels so. Let's say we
+  // make one buffer 44.1 frames long then each buffer is a ms. The point here
+  // is a problem. I cannot put .1 into a buffer. 60 fps is 16.6ms per tick. I
+  // don't know how much fps we actually have but let's say we write 16 buffers.
+  // That would be quite laggy. I guess this is why the sound should be on a
+  // separate thread. For now it's ok.
 
   // 1ms is likely too little because it will cause an interrupt every ms. Let's
-  // go with 10ms. 4410 samples. It seems the doom code wants 1024 for low
-  // latency. That's around 2ms. I will ignore it. We probably need 4096 for
-  // page alignment. Otherwise we waste memory?
+  // go with 10ms. 441 frames. Now there's no point. It seems the doom code
+  // wants 1024 for low latency. That's around 23ms. I will ignore it. We
+  // probably need 4096 for page alignment. Otherwise we waste memory?
 
   // case 1:
   // current = 5 and last = 10
@@ -220,7 +221,7 @@ void Mix_Flush() {
   //        s->current_index, s->last_index, num_buffers);
   // dprintf("user-sound: chunk=%x", playing[0].chunk);
 
-  int16_t (*bufs)[8192] = (int16_t (*)[8192])0x400000;
+  int16_t (*bufs)[2048] = (int16_t (*)[2048])0x400000;
 
   for (int i = 0; i < num_buffers; i++) {
     last_index = (last_index + 1) % 32;
@@ -233,7 +234,7 @@ void Mix_Flush() {
     //   bufs[last_index][j] = sample;
     //   bufs[last_index][j + 1] = sample;
     // }
-    for (unsigned int j = 0; j < 8192; j += 2) {
+    for (unsigned int j = 0; j < 2048; j += 2) {
       bufs[last_index][j] = 0;
       bufs[last_index][j + 1] = 0;
       int signal_left = 0;
